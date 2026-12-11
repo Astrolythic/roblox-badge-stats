@@ -17,33 +17,43 @@ jobs:
       - name: Fetch badges from Roblox API
         run: |
           python3 - << 'EOF'
-          import urllib.request, json
+          import urllib.request, urllib.error, json, sys
 
           universe_id = '2799021289'
+          host = 'badges.' + 'roblox.com'
           badges_map = {}
           cursor = ''
 
-          while True:
-              url = f'https://roblox.com{universe_id}/badges?limit=100&sortOrder=Asc'
-              if cursor:
-                  url += f'&cursor={cursor}'
-              req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-              with urllib.request.urlopen(req) as resp:
-                  data = json.loads(resp.read().decode())
-              for b in data.get('data', []):
-                  badges_map[b['name'].strip().lower()] = b['statistics']['awardedCount']
-              cursor = data.get('nextPageCursor')
-              if not cursor:
-                  break
+          try:
+              while True:
+                  url = f'https://{host}/v1/universes/{universe_id}/badges?limit=100&sortOrder=Asc'
+                  if cursor:
+                      url += f'&cursor={cursor}'
+                  print('Fetching:', url)
+                  req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+                  with urllib.request.urlopen(req, timeout=15) as resp:
+                      data = json.loads(resp.read().decode())
+                  for b in data.get('data', []):
+                      badges_map[b['name'].strip().lower()] = b['statistics']['awardedCount']
+                  cursor = data.get('nextPageCursor')
+                  if not cursor:
+                      break
 
-          with open('badges.json', 'w') as f:
-              json.dump(badges_map, f, indent=2)
-          print(f'Successfully saved {len(badges_map)} badges!')
+              with open('badges.json', 'w') as f:
+                  json.dump(badges_map, f, indent=2)
+              print(f'SUCCESS: Saved {len(badges_map)} badges!')
+
+          except urllib.error.HTTPError as e:
+              print(f'HTTP ERROR {e.code}: {e.read().decode()}', file=sys.stderr)
+              sys.exit(1)
+          except Exception as e:
+              print(f'UNEXPECTED ERROR: {e}', file=sys.stderr)
+              sys.exit(1)
           EOF
 
       - name: Commit and push updated JSON
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@https://github.com"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
           git add badges.json
           git diff --quiet && git diff --staged --quiet || (git commit -m "Update badge stats" && git push)
