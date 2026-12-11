@@ -2,8 +2,8 @@ name: Update Roblox Badge Stats
 
 on:
   schedule:
-    - cron: '*/30 * * * *' # Runs automatically every 30 minutes
-  workflow_dispatch:       # Allows manual "Run workflow" button
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -16,7 +16,7 @@ jobs:
 
       - name: Fetch badges from Roblox API
         run: |
-          python3 -c "
+          python3 - << 'EOF'
           import urllib.request, json
 
           universe_id = '2799021289'
@@ -38,7 +38,8 @@ jobs:
 
           with open('badges.json', 'w') as f:
               json.dump(badges_map, f, indent=2)
-          "
+          print(f'Successfully saved {len(badges_map)} badges!')
+          EOF
 
       - name: Commit and push updated JSON
         run: |
